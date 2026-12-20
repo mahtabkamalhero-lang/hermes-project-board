@@ -1,0 +1,13 @@
+{
+  "name": "project-board",
+  "label": "Project Board",
+  "description": "প্রজেক্ট বোর্ড: সব প্রজেক্ট এক জায়গায় — ফোকাস, রক্ষণাবেক্ষণ, পার্ক, আইডিয়া",
+  "icon": "LayoutGrid",
+  "version": "0.1.0",
+  "tab": {
+    "path": "/project-board",
+    "position": "after:skills"
+  },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

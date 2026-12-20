@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="bn" class="dark">
+<head>
+  <meta charset="utf-8">
+  <title>প্রজেক্ট বোর্ড — preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: { extend: { colors: {
+        border: "hsl(var(--border))", background: "hsl(var(--background))", foreground: "hsl(var(--foreground))",
+        card: "hsl(var(--card))", muted: { DEFAULT: "hsl(var(--muted))", foreground: "hsl(var(--muted-foreground))" },
+        primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))" }
+      } } }
+    };
+  </script>
+  <style>
+    :root { --background: 230 35% 9%; --foreground: 220 20% 94%; --card: 230 30% 13%; --muted: 230 25% 18%;
+            --muted-foreground: 225 12% 62%; --border: 230 20% 24%; --primary: 258 85% 66%; --primary-foreground: 0 0% 100%; }
+    body { font-family: "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif; }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-background text-foreground">
+  <div id="root"></div>
+  <script type="module">
+    import React from "https://esm.sh/react@19";
+    import { createRoot } from "https://esm.sh/react-dom@19/client";
+    const h = React.createElement;
+    const Button = ({ variant, size, className = "", ...p }) => h("button", {
+      ...p, className: [
+        "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50",
+        variant === "outline" ? "border border-border text-foreground hover:bg-muted" : "bg-primary text-primary-foreground hover:opacity-90",
+        className].join(" ") });
+    async function fetchJSON(url, init) {
+      const res = await fetch(url, init);
+      if (!res.ok) { let d = res.statusText; try { d = (await res.json()).detail || d; } catch {} throw new Error(d); }
+      return res.json();
+    }
+    let page = null;
+    window.__HERMES_PLUGIN_SDK__ = {
+      React, hooks: React, components: { Button }, utils: {}, fetchJSON
+    };
+    window.__HERMES_PLUGINS__ = { register: (name, C) => { page = C; }, registerSlot: () => {} };
+    const s = document.createElement("script");
+    s.src = "/bundle.js";
+    s.onload = () => createRoot(document.getElementById("root")).render(h(page));
+    document.body.appendChild(s);
+  </script>
+</body>
+</html>
