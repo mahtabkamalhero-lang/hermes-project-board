@@ -1,9 +1,11 @@
-/* Project Board — Hermes desktop plugin (client v3). Loaded uncompiled: no JSX, only '@hermes/plugin-sdk',
-   'react' and 'react/jsx-runtime' can be imported. Styling uses the host's theme variables inline, because the
-   host's Tailwind is compiled ahead of time and would not contain classes that only this file uses.
+/* Project Board — Hermes desktop plugin. Loaded uncompiled: no JSX, only '@hermes/plugin-sdk', 'react' and
+   'react/jsx-runtime' can be imported. It looks like Hermes's own pages because it is built from the same pieces:
+   the SDK's Button, Badge, Input, Textarea and SegmentedControl, and the host's page classes (portal-page-header)
+   inside a [data-page-surface] .page-stage, the scope those classes need. Anything else is styled inline with the
+   host's theme variables, because the host's Tailwind is compiled ahead of time.
    Data: ctx.rest('/…') → /api/plugins/project-board/… (dashboard/plugin_api.py beside this folder).
    Every word on the page exists in English and Bangla; the EN / বাং switch flips all of it at once. */
-import { ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
+import { Badge, Button, Codicon, Input, ROUTES_AREA, SIDEBAR_NAV_AREA, SegmentedControl, Textarea } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useState } from 'react'
 
 const COLUMNS = [
@@ -50,10 +52,11 @@ const STRINGS = {
   }
 }
 
-/* The chosen language lives in this browser (localStorage) and is shared by the page and the sidebar entry. */
-const LANG_KEY = 'project-board.lang'
+/* The chosen language lives in this browser (localStorage), shared by every plugin page (the Lifexa Queue reads the
+   same key) and by the sidebar entries. 'project-board.lang' is the older key, still read once. */
+const LANG_KEY = 'hermes-plugins.lang'
 const langListeners = new Set()
-let currentLang = (() => { try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'bn' } catch (e) { return 'bn' } })()
+let currentLang = (() => { try { return (localStorage.getItem(LANG_KEY) || localStorage.getItem('project-board.lang')) === 'en' ? 'en' : 'bn' } catch (e) { return 'bn' } })()
 
 function setLang(lang) {
   currentLang = lang
@@ -71,12 +74,14 @@ const V = {
   text: 'var(--ui-text-primary, #f2f2f2)',
   text2: 'var(--ui-text-secondary, #bbb)',
   text3: 'var(--ui-text-tertiary, #999)',
-  stroke: 'var(--ui-stroke-secondary, rgba(255,255,255,.14))',
+  stroke: 'var(--portal-stroke-divider, var(--ui-stroke-secondary, rgba(255,255,255,.14)))',
   strokeStrong: 'var(--ui-stroke-primary, rgba(255,255,255,.28))',
   card: 'var(--ui-bg-elevated, #15152a)',
   panel: 'var(--ui-bg-card, rgba(255,255,255,.03))',
+  hover: 'var(--portal-surface-row-hover, rgba(255,255,255,.04))',
   accent: 'var(--ui-accent, #8b5cf6)',
-  danger: '#f43f5e'
+  danger: 'var(--ui-text-danger, #e11d48)',
+  radius: 'var(--portal-radius-settings-card, 12px)'
 }
 
 /* ---------- helpers ---------- */
@@ -136,48 +141,14 @@ function errText(err, lang) {
   return msg
 }
 
-/* ---------- small UI pieces ---------- */
+/* ---------- small UI pieces: the host's own components ---------- */
 
-function Btn(props) {
-  const primary = !props.outline
-  return h('button', {
-    type: 'button',
-    disabled: props.disabled,
-    onClick: props.onClick,
-    title: props.title,
-    style: Object.assign({
-      cursor: props.disabled ? 'default' : 'pointer',
-      opacity: props.disabled ? 0.6 : 1,
-      borderRadius: 8,
-      padding: props.small ? '4px 10px' : '7px 14px',
-      fontSize: 13,
-      fontWeight: 600,
-      border: '1px solid ' + (primary ? 'transparent' : V.strokeStrong),
-      background: primary ? V.accent : 'transparent',
-      color: primary ? '#fff' : V.text
-    }, props.style)
-  }, props.children)
+function Count({ warn, children }) {
+  return h(Badge, { variant: warn ? 'destructive' : 'muted', size: 'xs', style: { marginLeft: 'auto' } }, children)
 }
 
-function Pill(props) {
-  return h('span', {
-    style: {
-      marginLeft: 'auto', borderRadius: 999, padding: '1px 8px', fontSize: 11, fontWeight: 600,
-      background: props.warn ? 'rgba(244,63,94,.15)' : 'rgba(255,255,255,.06)',
-      color: props.warn ? V.danger : V.text3
-    }
-  }, props.children)
-}
-
-function Segmented({ options, value, onChange, label, small }) {
-  return h('div', { role: 'group', 'aria-label': label, style: { display: 'flex', gap: 2, borderRadius: 999, border: '1px solid ' + V.stroke, padding: small ? 3 : 4 } },
-    options.map(([k, text]) => h('button', {
-      key: k, type: 'button', onClick: () => onChange(k), 'aria-pressed': value === k,
-      style: {
-        borderRadius: 999, padding: small ? '3px 10px' : '4px 12px', fontSize: small ? 12 : 13, fontWeight: small ? 600 : 400,
-        border: 0, cursor: 'pointer', background: value === k ? V.accent : 'transparent', color: value === k ? '#fff' : V.text3
-      }
-    }, text)))
+function Segmented({ options, value, onChange }) {
+  return h(SegmentedControl, { options: options.map(([id, label]) => ({ id, label })), value, onChange, sizing: 'content' })
 }
 
 /* ---------- card ---------- */
@@ -193,10 +164,9 @@ function ProjectCard({ project: p, selected, onOpen, lang }) {
     onMouseEnter: () => setHover(true),
     onMouseLeave: () => setHover(false),
     style: {
-      cursor: 'pointer', borderRadius: 12, padding: 12, background: V.card,
-      border: '1px solid ' + (selected ? V.accent : hover ? V.strokeStrong : V.stroke),
-      boxShadow: selected ? '0 0 0 2px ' + V.accent : hover ? '0 6px 18px rgba(0,0,0,.25)' : 'none',
-      transform: hover ? 'translateY(-1px)' : 'none', transition: 'all .15s ease'
+      cursor: 'pointer', borderRadius: 10, padding: 12, background: hover ? V.hover : V.card,
+      border: '1px solid ' + (selected ? V.accent : V.stroke),
+      boxShadow: selected ? '0 0 0 1px ' + V.accent : 'none', transition: 'background .12s ease, border-color .12s ease'
     }
   },
     h('div', { style: { display: 'flex', gap: 8, alignItems: 'flex-start' } },
@@ -208,7 +178,7 @@ function ProjectCard({ project: p, selected, onOpen, lang }) {
       h('span', { style: { color: V.text3 } }, t.goal), p.goal) : null,
     p.next_step ? h('div', { style: { marginTop: 4, fontSize: 13 } },
       h('span', { style: { color: V.text3 } }, t.next),
-      h('span', { style: { color: V.accent, fontWeight: 600 } }, p.next_step)) : null,
+      h('span', { style: { color: V.text, fontWeight: 500 } }, p.next_step)) : null,
     h('div', { style: { marginTop: 8, fontSize: 11, color: stale ? V.danger : V.text3 } },
       p.last_activity ? t.lastWork + ago(p.last_activity, lang) : t.noWork,
       stale ? t.stale : '')
@@ -226,46 +196,39 @@ function Column({ col, items, focusLimit, selectedId, onOpen, onDropTo, onNew, l
     onDragLeave: () => setOver(false),
     onDrop: (e) => { e.preventDefault(); setOver(false); const id = e.dataTransfer.getData('text/plain'); if (id) onDropTo(id, col.key) },
     style: {
-      display: 'flex', flexDirection: 'column', minHeight: 320, borderRadius: 16, padding: 12,
-      background: over ? 'rgba(139,92,246,.08)' : V.panel,
-      border: '1px solid ' + (over ? V.accent : V.stroke), borderTop: '4px solid ' + col.color,
-      transition: 'all .15s ease'
+      display: 'flex', flexDirection: 'column', minHeight: 320, borderRadius: V.radius, padding: 12,
+      background: over ? V.hover : V.panel, outline: over ? '1px solid ' + V.accent : 'none',
+      transition: 'background .12s ease'
     }
   },
     h('header', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 } },
-      h('span', { style: { width: 10, height: 10, borderRadius: 999, background: col.color } }),
-      h('h2', { style: { margin: 0, fontSize: 15, fontWeight: 700, color: V.text } }, t.col[col.key]),
+      h('span', { style: { width: 8, height: 8, borderRadius: 999, background: col.color } }),
+      h('h2', { style: { margin: 0, fontSize: 'var(--portal-type-section-size, 15px)', fontWeight: 'var(--portal-weight-semibold, 600)', color: V.text } }, t.col[col.key]),
       col.key === 'focus'
-        ? h(Pill, { warn: items.length > focusLimit }, num(items.length, lang) + '/' + num(focusLimit, lang))
-        : h(Pill, null, num(items.length, lang))),
+        ? h(Count, { warn: items.length > focusLimit }, num(items.length, lang) + '/' + num(focusLimit, lang))
+        : h(Count, null, num(items.length, lang))),
     h('p', { style: { margin: '0 0 12px', fontSize: 11, color: V.text3 } }, t.hint[col.key]),
     h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, flex: 1 } },
       items.length
         ? items.map((p) => h(ProjectCard, { key: p.id, project: p, selected: selectedId === p.id, onOpen, lang }))
         : h('div', { style: { border: '1px dashed ' + V.stroke, borderRadius: 12, padding: 16, textAlign: 'center', fontSize: 11, color: V.text3 } },
             t.dropHere)),
-    col.key === 'idea' ? h(Btn, { outline: true, small: true, onClick: onNew, style: { marginTop: 12, width: '100%' } }, t.newProject) : null
+    col.key === 'idea' ? h(Button, { variant: 'ghost', size: 'sm', onClick: onNew, style: { marginTop: 12, width: '100%' } }, h(Codicon, { name: 'add' }), t.newProject.replace(/^\+\s*/, '')) : null
   )
 }
 
 /* ---------- editor ---------- */
 
 function Field({ label, value, onChange, placeholder, multiline, rows, options }) {
-  const common = {
-    value: value || '',
-    onChange: (e) => onChange(e.target.value),
-    placeholder: placeholder || '',
-    style: {
-      width: '100%', boxSizing: 'border-box', borderRadius: 8, border: '1px solid ' + V.stroke,
-      background: 'rgba(0,0,0,.2)', color: V.text, padding: '7px 10px', fontSize: 13, outline: 'none',
-      fontFamily: 'inherit', resize: multiline ? 'vertical' : undefined
-    }
-  }
+  const common = { value: value || '', onChange: (e) => onChange(e.target.value), placeholder: placeholder || '' }
   return h('label', { style: { display: 'block' } },
-    h('span', { style: { display: 'block', marginBottom: 4, fontSize: 11, fontWeight: 500, color: V.text3 } }, label),
-    multiline ? h('textarea', Object.assign({ rows: rows || 3 }, common))
-      : options ? h('select', common, Object.keys(options).map((k) => h('option', { key: k, value: k }, options[k])))
-      : h('input', common))
+    h('span', { style: { display: 'block', marginBottom: 4, fontSize: 'var(--portal-type-meta-size, 12px)', fontWeight: 500, color: V.text3 } }, label),
+    multiline ? h(Textarea, Object.assign({ rows: rows || 3, size: 'sm' }, common))
+      : options ? h('select', Object.assign({}, common, {
+          style: { width: '100%', height: 32, boxSizing: 'border-box', borderRadius: 8, border: '1px solid var(--ui-stroke-tertiary, ' + V.stroke + ')',
+                   background: 'var(--ui-bg-quinary, transparent)', color: V.text, padding: '0 8px', fontSize: 13, fontFamily: 'inherit' }
+        }), Object.keys(options).map((k) => h('option', { key: k, value: k }, options[k])))
+      : h(Input, Object.assign({ size: 'sm' }, common)))
 }
 
 function Editor({ project, saving, error, onClose, onSave, onArchive, lang }) {
@@ -278,12 +241,12 @@ function Editor({ project, saving, error, onClose, onSave, onArchive, lang }) {
   const isNew = !draft.id
 
   return h('aside', {
-    style: { display: 'flex', flexDirection: 'column', gap: 12, borderRadius: 16, padding: 16, background: V.card, border: '1px solid ' + V.stroke, alignSelf: 'start' }
+    style: { display: 'flex', flexDirection: 'column', gap: 12, borderRadius: V.radius, padding: 16, background: V.panel, alignSelf: 'start' }
   },
     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
       h('span', { style: { fontSize: 24 } }, draft.emoji || '📁'),
-      h('h3', { style: { flex: 1, margin: 0, fontSize: 17, fontWeight: 700, color: V.text } }, isNew ? t.newTitle : draft.name),
-      h('button', { type: 'button', onClick: onClose, title: t.close, style: { background: 'none', border: 0, color: V.text3, cursor: 'pointer', fontSize: 16 } }, '✕')),
+      h('h3', { style: { flex: 1, margin: 0, fontSize: 'var(--portal-type-section-size, 15px)', fontWeight: 600, color: V.text } }, isNew ? t.newTitle : draft.name),
+      h(Button, { variant: 'ghost', size: 'icon-sm', onClick: onClose, title: t.close, 'aria-label': t.close }, h(Codicon, { name: 'close' }))),
     h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 5rem', gap: 8 } },
       h(Field, { label: t.fName, value: draft.name, onChange: set('name') }),
       h(Field, { label: t.fEmoji, value: draft.emoji, onChange: set('emoji') })),
@@ -293,10 +256,10 @@ function Editor({ project, saving, error, onClose, onSave, onArchive, lang }) {
     h(Field, { label: t.fGoal, value: draft.goal, onChange: set('goal'), placeholder: t.phGoal }),
     h(Field, { label: t.fNext, value: draft.next_step, onChange: set('next_step'), placeholder: t.phNext }),
     h(Field, { label: t.fNotes, value: draft.notes, onChange: set('notes'), multiline: true, rows: 4 }),
-    error ? h('div', { style: { borderRadius: 8, padding: 8, fontSize: 13, background: 'rgba(244,63,94,.1)', color: V.danger } }, error) : null,
+    error ? h('div', { style: { fontSize: 13, color: V.danger } }, error) : null,
     h('div', { style: { display: 'flex', gap: 8 } },
-      h(Btn, { disabled: saving, onClick: () => onSave(draft), style: { flex: 1 } }, saving ? t.saving : t.save),
-      isNew ? null : h(Btn, { outline: true, disabled: saving, onClick: () => onArchive(draft) }, t.archive))
+      h(Button, { disabled: saving, loading: saving, onClick: () => onSave(draft), style: { flex: 1 } }, saving ? t.saving : t.save),
+      isNew ? null : h(Button, { variant: 'outline', disabled: saving, onClick: () => onArchive(draft) }, h(Codicon, { name: 'archive' }), t.archive))
   )
 }
 
@@ -343,27 +306,33 @@ function ProjectBoardPage({ api }) {
       .finally(() => setSaving(false))
   }
 
-  const pageStyle = { height: '100%', overflow: 'auto', boxSizing: 'border-box', padding: 24, color: V.text, display: 'flex', flexDirection: 'column', gap: 20 }
+  /* The host's page scope: [data-page-surface] turns on its page styles, .page-stage is its scrolling column. */
+  const shell = (...children) => h('section', { 'data-page-surface': '', style: { height: '100%' } },
+    h('div', { className: 'page-stage', 'data-scrolls': '' }, ...children))
+  const header = (actions) => h('header', { className: 'portal-page-header' },
+    h('div', { className: 'portal-page-header-block' },
+      h('div', { className: 'portal-page-header-title' },
+        h('h1', null, t.title),
+        h('div', { className: 'portal-page-header-description' }, t.subtitle(num((board && board.focus_limit) || 3, lang))),
+        actions ? h('div', { className: 'portal-page-header-actions' }, actions) : null)))
 
-  if (!board) return h('div', { style: pageStyle }, h('div', { style: { color: error ? V.danger : V.text3 } }, error || t.loading))
+  if (!board) return shell(header(null), h('div', { style: { color: error ? V.danger : V.text3, fontSize: 13 } }, error || t.loading))
 
   const projects = board.projects.filter((p) => area === 'all' || p.area === area)
   const focusCount = board.projects.filter((p) => p.status === 'focus').length
   const limit = board.focus_limit || 3
   const newProject = () => setOpen({ status: 'idea', area: 'own', emoji: '📁', name: '' })
 
-  return h('div', { style: pageStyle },
-    h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 } },
-      h('div', { style: { flex: 1, minWidth: 240 } },
-        h('h1', { style: { margin: 0, fontSize: 24, fontWeight: 700 } }, t.title),
-        h('p', { style: { margin: '4px 0 0', fontSize: 13, color: V.text3 } }, t.subtitle(num(limit, lang)))),
-      h(Segmented, { label: 'Language', small: true, value: lang, onChange: setLang, options: [['en', 'EN'], ['bn', 'বাং']] }),
-      h(Segmented, { label: 'Filter', value: area, onChange: setArea, options: [['all', t.all]].concat(AREA_KEYS.map((k) => [k, t.area[k]])) }),
-      h(Btn, { onClick: newProject }, t.newProject)),
-    focusCount > limit ? h('div', { style: { borderRadius: 12, padding: 12, fontSize: 13, background: 'rgba(244,63,94,.1)', color: V.danger } },
+  return shell(
+    header([
+      h(Segmented, { key: 'lang', value: lang, onChange: setLang, options: [['en', 'EN'], ['bn', 'বাং']] }),
+      h(Segmented, { key: 'area', value: area, onChange: setArea, options: [['all', t.all]].concat(AREA_KEYS.map((k) => [k, t.area[k]])) }),
+      h(Button, { key: 'new', onClick: newProject }, h(Codicon, { name: 'add' }), t.newProject.replace(/^\+\s*/, ''))
+    ]),
+    focusCount > limit ? h('div', { style: { borderRadius: V.radius, padding: 12, fontSize: 13, background: V.panel, color: V.danger } },
       t.tooMany(num(focusCount, lang), num(limit, lang))) : null,
-    error && !open ? h('div', { style: { borderRadius: 12, padding: 12, fontSize: 13, background: 'rgba(244,63,94,.1)', color: V.danger } }, error) : null,
-    h('div', { style: { display: 'grid', gap: 16, gridTemplateColumns: open ? 'minmax(0,1fr) 22rem' : 'minmax(0,1fr)' } },
+    error && !open ? h('div', { style: { borderRadius: V.radius, padding: 12, fontSize: 13, background: V.panel, color: V.danger } }, error) : null,
+    h('div', { style: { display: 'grid', gap: 16, paddingBottom: 32, gridTemplateColumns: open ? 'minmax(0,1fr) 22rem' : 'minmax(0,1fr)' } },
       h('div', { style: { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' } },
         COLUMNS.map((col) => h(Column, {
           key: col.key, col, focusLimit: limit, lang,
