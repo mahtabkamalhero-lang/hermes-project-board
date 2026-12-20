@@ -110,7 +110,8 @@ def test_dashboard_api(home):
     assert r.status_code == 200 and r.json()['next_step'] == 'Meta review er uttor'
     c.post('/api/plugins/project-board/projects/makeidbd', json={'status': 'focus'})
     r = c.post('/api/plugins/project-board/projects/cmanage', json={'status': 'focus'})
-    assert r.status_code == 400 and 'ফোকাস' in r.json()['detail']
+    detail = r.json()['detail']
+    assert r.status_code == 400 and 'ফোকাস' in detail['bn'] and 'Focus already has' in detail['en']
     r = c.post('/api/plugins/project-board/projects', json={'name': 'Notun kaj', 'area': 'personal'})
     assert r.json()['area'] == 'personal'
     r = c.post('/api/plugins/project-board/projects/notun-kaj/archive')

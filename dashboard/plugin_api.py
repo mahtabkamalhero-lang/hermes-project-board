@@ -23,7 +23,7 @@ def _run(fn, *args):
     try:
         return fn(*args)
     except store.BoardError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail={'bn': exc.bn, 'en': exc.en}) from exc  # the page picks its language
 
 
 @router.get('/board')

@@ -27,7 +27,16 @@ _lock = threading.Lock()
 
 
 class BoardError(ValueError):
-    """A bad request from the page or the agent: shown to them as is."""
+    """A bad request from the page or the agent: shown to them as is.
+
+    str(error) is the Bangla text (what the agent and Telegram get); .en carries the same message in English for
+    the page's English mode.
+    """
+
+    def __init__(self, bn: str, en: str | None = None):
+        super().__init__(bn)
+        self.bn = bn
+        self.en = en or bn
 
 
 def _now() -> str:
@@ -103,8 +112,9 @@ def _find(board: dict[str, Any], key: str) -> dict[str, Any]:
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
-        raise BoardError(f'"{key}" একাধিক প্রজেক্টের সাথে মেলে: ' + ', '.join(p['name'] for p in matches))
-    raise BoardError(f'"{key}" নামে কোনো প্রজেক্ট নেই')
+        names = ', '.join(p['name'] for p in matches)
+        raise BoardError(f'"{key}" একাধিক প্রজেক্টের সাথে মেলে: {names}', f'"{key}" matches several projects: {names}')
+    raise BoardError(f'"{key}" নামে কোনো প্রজেক্ট নেই', f'No project named "{key}"')
 
 
 def _clean(fields: dict[str, Any]) -> dict[str, Any]:
@@ -114,11 +124,11 @@ def _clean(fields: dict[str, Any]) -> dict[str, Any]:
             continue
         v = str(v).strip()
         if k == 'status' and v not in STATUSES:
-            raise BoardError(f'অবস্থা হতে হবে: {", ".join(STATUSES)}')
+            raise BoardError(f'অবস্থা হতে হবে: {", ".join(STATUSES)}', f'Status must be one of: {", ".join(STATUSES)}')
         if k == 'area' and v not in AREAS:
-            raise BoardError(f'ধরন হতে হবে: {", ".join(AREAS)}')
+            raise BoardError(f'ধরন হতে হবে: {", ".join(AREAS)}', f'Area must be one of: {", ".join(AREAS)}')
         if k == 'name' and not v:
-            raise BoardError('নাম খালি রাখা যাবে না')
+            raise BoardError('নাম খালি রাখা যাবে না', 'Name cannot be empty')
         out[k] = v[: MAX_TEXT.get(k, 300)]
     return out
 
@@ -129,8 +139,11 @@ def _check_focus(board: dict[str, Any], project: dict[str, Any], new_status: str
     focused = [p['name'] for p in board['projects'] if p['status'] == 'focus']
     limit = board.get('focus_limit', FOCUS_LIMIT)
     if len(focused) >= limit:
-        raise BoardError(f'ফোকাসে আগে থেকেই {limit}টা প্রজেক্ট আছে ({", ".join(focused)}). '
-                         'একটাকে রক্ষণাবেক্ষণ বা পার্কে সরিয়ে তারপর নতুনটা ফোকাসে দিন।')
+        names = ', '.join(focused)
+        raise BoardError(f'ফোকাসে আগে থেকেই {limit}টা প্রজেক্ট আছে ({names}). '
+                         'একটাকে রক্ষণাবেক্ষণ বা পার্কে সরিয়ে তারপর নতুনটা ফোকাসে দিন।',
+                         f'Focus already has {limit} projects ({names}). '
+                         'Move one to Maintenance or Parked first, then bring the new one into Focus.')
 
 
 def _slug(name: str, taken: set[str]) -> str:
@@ -146,7 +159,7 @@ def add(fields: dict[str, Any]) -> dict[str, Any]:
         board = load()
         data = _clean(fields)
         if 'name' not in data:
-            raise BoardError('নতুন প্রজেক্টের নাম লাগবে')
+            raise BoardError('নতুন প্রজেক্টের নাম লাগবে', 'A new project needs a name')
         data.setdefault('status', 'idea')
         data.setdefault('area', 'own')
         project = {'id': _slug(data['name'], {p['id'] for p in board['projects']}), 'emoji': '📁', 'color': '',
@@ -165,7 +178,7 @@ def update(key: str, fields: dict[str, Any]) -> dict[str, Any]:
         project = _find(board, key)
         data = _clean(fields)
         if not data:
-            raise BoardError('বদলানোর মতো কিছু দেওয়া হয়নি')
+            raise BoardError('বদলানোর মতো কিছু দেওয়া হয়নি', 'Nothing to change was given')
         if 'status' in data:
             _check_focus(board, project, data['status'])
         project.update(data)

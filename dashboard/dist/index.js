@@ -48,7 +48,7 @@
   }
 
   async function readError(res) {
-    try { var j = await res.json(); return j.detail || j.error || res.statusText; } catch (e) { return res.statusText; }
+    try { var j = await res.json(); var d = j.detail; return (d && d.bn) || d || j.error || res.statusText; } catch (e) { return res.statusText; }
   }
 
   /* GET through the SDK (it carries the dashboard's auth). POST: the SDK's fetchJSON with an init object when it
