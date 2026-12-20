@@ -62,7 +62,14 @@ function makeApi(ctx) {
 function errText(err) {
   if (!err) return 'অজানা সমস্যা'
   const d = err.detail || (err.body && err.body.detail) || (err.data && err.data.detail)
-  return String(d || err.message || err)
+  if (d) return String(d)
+  const msg = String(err.message || err)
+  /* ctx.rest rejects with "<status>: <body>"; the board's own messages are the `detail` of that body */
+  const m = msg.match(/^\d{3}:\s*(\{[\s\S]*\})\s*$/)
+  if (m) {
+    try { const j = JSON.parse(m[1]); if (j.detail) return String(j.detail) } catch (e) { /* not JSON: show as is */ }
+  }
+  return msg
 }
 
 /* ---------- small UI pieces ---------- */
