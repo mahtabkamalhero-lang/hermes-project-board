@@ -125,3 +125,18 @@ def test_manifest_and_bundle():
     assert manifest['name'] == 'project-board' and manifest['entry'] == 'dist/index.js'
     js = (ROOT / 'dashboard' / 'dist' / 'index.js').read_text(encoding='utf-8')
     assert 'window.__HERMES_PLUGINS__.register("project-board"' in js
+
+
+def test_every_profile_shares_one_board(store, home, monkeypatch):
+    monkeypatch.setenv('HERMES_HOME', str(home / 'profiles' / 'im-marketing'))
+    assert store.board_path() == home / 'project-board' / 'board.json'
+    monkeypatch.setenv('PROJECT_BOARD_HOME', str(home / 'elsewhere'))
+    assert store.board_path() == home / 'elsewhere' / 'board.json'
+
+
+def test_desktop_plugin():
+    js = (ROOT / 'desktop' / 'plugin.js').read_text(encoding='utf-8')
+    assert "from '@hermes/plugin-sdk'" in js and 'export default' in js
+    assert "id: 'project-board'" in js  # same id as the backend mount /api/plugins/project-board/
+    assert 'ROUTES_AREA' in js and 'SIDEBAR_NAV_AREA' in js
+    assert '<' + 'div' not in js  # loaded uncompiled: no JSX

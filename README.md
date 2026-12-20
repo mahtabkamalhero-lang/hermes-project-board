@@ -7,10 +7,11 @@ Hermes dashboard-এ একটা নতুন ট্যাব, আর এজে
 
 | ফাইল | কাজ |
 |---|---|
-| `board_store.py` | বোর্ডের ডেটা: `$HERMES_HOME/project-board/board.json` (প্লাগিন ফোল্ডারের বাইরে, তাই reinstall-এ হারায় না, Hermes-এর ব্যাকআপে যায়) |
+| `board_store.py` | বোর্ডের ডেটা: `<Hermes root>/project-board/board.json` — সব এজেন্ট (profile) একই বোর্ড দেখে; প্লাগিন ফোল্ডারের বাইরে, তাই reinstall-এ হারায় না |
 | `__init__.py`, `plugin.yaml` | এজেন্ট টুল `project_board` (list / update / touch / add) |
+| `desktop/plugin.js` | নতুন Hermes অ্যাপ (client v3)-এর পাতা ও সাইডবার বাটন — Desktop Plugin SDK, বিল্ড লাগে না |
 | `dashboard/manifest.json` | ট্যাব: `/project-board`, Skills-এর পরে |
-| `dashboard/dist/index.js` | পাতা (বাংলা, ড্র্যাগ করে সরানো, কার্ডে ক্লিক করে এডিট) — বিল্ড লাগে না |
+| `dashboard/dist/index.js` | পুরোনো web dashboard-এর পাতা (বাংলা, ড্র্যাগ করে সরানো, কার্ডে ক্লিক করে এডিট) — বিল্ড লাগে না |
 | `dashboard/plugin_api.py` | `/api/plugins/project-board/` রুট (FastAPI) |
 | `preview/` | Hermes ছাড়াই লোকালে দেখার জন্য |
 | `tests/` | `pytest` |
@@ -23,7 +24,11 @@ python -m venv .venv; .venv\Scripts\python -m pip install pytest fastapi httpx u
 .venv\Scripts\python preview\server.py   # http://127.0.0.1:8765
 ```
 
-## Hermes-এ বসানো (নিজের সার্ভারে)
+## Hermes-এ বসানো
+
+Hermes Market → **Install from Git** → এই repo-র লিংক। এজেন্ট প্লাগিন (টুল + `/api/plugins/project-board/`) বেছে নেওয়া এজেন্টে বসে, `desktop/plugin.js` অ্যাপে একবারই বসে।
+
+নিজের সার্ভারে হাতে:
 
 ```bash
 cp -r hermes-project-board ~/.hermes/plugins/project-board

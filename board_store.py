@@ -35,12 +35,22 @@ def _now() -> str:
 
 
 def board_path() -> Path:
+    """One board for the whole Hermes install, whichever agent (profile) reads it.
+
+    A profile's home is <root>/profiles/<name>; the board sits in <root>, so the page under any agent and every
+    agent's project_board tool see the same projects. PROJECT_BOARD_HOME overrides the folder outright.
+    """
+    override = os.environ.get('PROJECT_BOARD_HOME')
+    if override:
+        return Path(override) / 'board.json'
     home = Path(os.environ.get('HERMES_HOME') or Path.home() / '.hermes')
+    if home.parent.name == 'profiles':
+        home = home.parent.parent
     return home / 'project-board' / 'board.json'
 
 
 def _seed() -> dict[str, Any]:
-    """The owner's projects as of 2026-12-20; status is a first suggestion he can change on the board."""
+    """The owner's projects as of 2026-12-20; status is a first suggestion the owner can change on the board."""
     now = _now()
     rows = [
         ('institutemanage', 'InstituteManage', '🎓', 'focus', 'own', 'Ad theke protimash lead ana, lead er druto uttor'),
