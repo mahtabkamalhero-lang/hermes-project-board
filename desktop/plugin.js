@@ -1,10 +1,10 @@
 /* Project Board — Hermes desktop plugin. Loaded uncompiled: no JSX, only '@hermes/plugin-sdk', 'react' and
    'react/jsx-runtime' can be imported. It looks like Hermes's own pages because it is built from the same pieces:
    the SDK's Button, Badge, Input, Textarea and SegmentedControl, and the host's page classes (portal-page-header)
-   inside a [data-page-surface] .page-stage, the scope those classes need. Anything else is styled inline with the
+   inside the same page frame as Hermes's Connections page. Anything else is styled inline with the
    host's theme variables, because the host's Tailwind is compiled ahead of time.
    Data: ctx.rest('/…') → /api/plugins/project-board/… (dashboard/plugin_api.py beside this folder).
-   Every word on the page exists in English and Bangla; the EN / বাং switch flips all of it at once. */
+   Every word exists in English and Bangla (STRINGS); the page shows English, like the rest of Hermes. */
 import { Badge, Button, Codicon, Input, ROUTES_AREA, SIDEBAR_NAV_AREA, SegmentedControl, Textarea } from '@hermes/plugin-sdk'
 import { createElement as h, useCallback, useEffect, useState } from 'react'
 
@@ -52,23 +52,9 @@ const STRINGS = {
   }
 }
 
-/* The chosen language lives in this browser (localStorage), shared by every plugin page (the Lifexa Queue reads the
-   same key) and by the sidebar entries. 'project-board.lang' is the older key, still read once. */
-const LANG_KEY = 'hermes-plugins.lang'
-const langListeners = new Set()
-let currentLang = (() => { try { return (localStorage.getItem(LANG_KEY) || localStorage.getItem('project-board.lang')) === 'en' ? 'en' : 'bn' } catch (e) { return 'bn' } })()
-
-function setLang(lang) {
-  currentLang = lang
-  try { localStorage.setItem(LANG_KEY, lang) } catch (e) { /* storage blocked: keep it for this session only */ }
-  langListeners.forEach((fn) => fn(lang))
-}
-
-function useLang() {
-  const [lang, set] = useState(currentLang)
-  useEffect(() => { langListeners.add(set); return () => { langListeners.delete(set) } }, [])
-  return lang
-}
+/* English only, like the rest of the Hermes app; the EN / বাং switch was taken out. STRINGS.bn is kept for later. */
+const currentLang = 'en'
+const useLang = () => currentLang
 
 const V = {
   text: 'var(--ui-text-primary, #f2f2f2)',
@@ -306,10 +292,12 @@ function ProjectBoardPage({ api }) {
       .finally(() => setSaving(false))
   }
 
-  /* The host's page scope: [data-page-surface] turns on its page styles, .page-stage is its scrolling column. */
-  const shell = (...children) => h('section', { 'data-page-surface': '', style: { height: '100%' } },
-    h('div', { className: 'page-stage', 'data-scrolls': '' }, ...children))
-  const header = (actions) => h('header', { className: 'portal-page-header' },
+  /* Same frame as Hermes's own Connections page: .page-redesigned gives the 48px top padding and the 1328px header
+     column; the body sits in the same column, so the title and columns line up with Agents and Connections. */
+  const shell = (head, ...body) => h('section', { 'data-page-surface': '', className: 'flex h-full min-w-0 flex-col overflow-hidden page-redesigned page-single-scroll' },
+    h('div', { className: 'page-scroll', 'data-slot': 'page-scroll' }, head,
+      h('div', { style: { width: '100%', maxWidth: 1328, margin: '0 auto', padding: '0 24px 48px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 } }, ...body)))
+  const header = (actions) => h('header', { className: 'portal-page-header page-header' },
     h('div', { className: 'portal-page-header-block' },
       h('div', { className: 'portal-page-header-title' },
         h('h1', null, t.title),
@@ -325,14 +313,13 @@ function ProjectBoardPage({ api }) {
 
   return shell(
     header([
-      h(Segmented, { key: 'lang', value: lang, onChange: setLang, options: [['en', 'EN'], ['bn', 'বাং']] }),
       h(Segmented, { key: 'area', value: area, onChange: setArea, options: [['all', t.all]].concat(AREA_KEYS.map((k) => [k, t.area[k]])) }),
       h(Button, { key: 'new', onClick: newProject }, h(Codicon, { name: 'add' }), t.newProject.replace(/^\+\s*/, ''))
     ]),
     focusCount > limit ? h('div', { style: { borderRadius: V.radius, padding: 12, fontSize: 13, background: V.panel, color: V.danger } },
       t.tooMany(num(focusCount, lang), num(limit, lang))) : null,
     error && !open ? h('div', { style: { borderRadius: V.radius, padding: 12, fontSize: 13, background: V.panel, color: V.danger } }, error) : null,
-    h('div', { style: { display: 'grid', gap: 16, paddingBottom: 32, gridTemplateColumns: open ? 'minmax(0,1fr) 22rem' : 'minmax(0,1fr)' } },
+    h('div', { style: { display: 'grid', gap: 16, gridTemplateColumns: open ? 'minmax(0,1fr) 22rem' : 'minmax(0,1fr)' } },
       h('div', { style: { display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' } },
         COLUMNS.map((col) => h(Column, {
           key: col.key, col, focusLimit: limit, lang,
@@ -349,14 +336,6 @@ export default {
   register(ctx) {
     const api = makeApi(ctx)
     ctx.register({ id: 'page', area: ROUTES_AREA, data: { path: '/project-board' }, render: () => h(ProjectBoardPage, { api }) })
-    /* The sidebar label is plain data, so swap the entry when the language changes. */
-    let dropNav = null
-    const showNav = (lang) => {
-      if (dropNav) dropNav()
-      dropNav = ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: '/project-board', label: STRINGS[lang].nav, codicon: 'project' } })
-    }
-    showNav(currentLang)
-    langListeners.add(showNav)
-    ctx.onDispose(() => { langListeners.delete(showNav); if (dropNav) dropNav() })
+    ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: '/project-board', label: STRINGS[currentLang].nav, codicon: 'project' } })
   }
 }
